@@ -4,21 +4,23 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 /// <summary>
-/// Habilidad Especial del Jugador para el Nivel 4 ("¡SUPER CORCHAZO DE RESERVA!"):
+/// Habilidades Especiales del Jugador para el Nivel 4:
 /// - Se carga al combatir: +14% por cada corchazo acertado y +22% por cada uva invocada derrotada
 ///   (más carga pasiva suave durante el combate contra el Wine Monster).
-/// - Al llegar al 100%, el jugador puede presionar Q, R o Click Derecho para lanzar un Super Corcho
-///   dorado que atraviesa enemigos normales e inflige 350 HP masivos al Jefe Final.
+/// - Al llegar al 100%, el jugador puede elegir entre DOS Súpers:
+///   • [Q] / [R] / [Click Der.] -> BOTELLA EXPLOSIVA: lanza una botella de vino en arco que explota en área (350 HP al Jefe).
+///   • [E] -> RAYO DE VINO ESPUMOSO: agita una botella espumosa y dispara un rayo continuo de espuma (~400 HP al Jefe).
 /// </summary>
 public class JugadorGolpeEspecial : MonoBehaviour
 {
     public static JugadorGolpeEspecial Instancia { get; private set; }
 
-    [Header("Configuración del Super Corchazo")]
+    [Header("Configuración de los Súpers")]
     public float cargaMaxima = 100f;
     [Range(0f, 100f)]
     public float cargaActual = 50f;
     public int danoEspecialAlJefe = 350;
+    public int danoRayoEspumosoAlJefe = 400;
     public float cooldownDisparo = 0.55f;
 
     [Header("Referencias HUD")]
@@ -35,6 +37,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
     private PlayerAttack playerAttack;
     private float siguienteDisparoPermitido = 0f;
     private bool yaAvisoListo = false;
+    private bool ejecutandoRayoEspumoso = false;
     private Color colorBaseRelleno = new Color(0.95f, 0.72f, 0.16f, 1f);
     private Color colorListoA = new Color(1.0f, 0.92f, 0.25f, 1f);
     private Color colorListoB = new Color(0.35f, 1.0f, 0.68f, 1f);
@@ -75,7 +78,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
     {
         if (Time.timeScale <= 0f) return;
 
-        // Efecto de brillo vibrante cuando el Super Corchazo está al 100%
+        // Efecto de brillo vibrante cuando el medidor especial está al 100%
         if (EstaListo())
         {
             if (imagenRellenoBarra != null)
@@ -85,9 +88,16 @@ public class JugadorGolpeEspecial : MonoBehaviour
             }
         }
 
-        if (EstaListo() && Time.time >= siguienteDisparoPermitido && SePresionoTeclaEspecial())
+        if (EstaListo() && !ejecutandoRayoEspumoso && Time.time >= siguienteDisparoPermitido)
         {
-            DispararSuperCorchazo();
+            if (SePresionoTeclaRayoEspumoso())
+            {
+                DispararRayoEspumoso();
+            }
+            else if (SePresionoTeclaEspecial())
+            {
+                DispararSuperCorchazo();
+            }
         }
     }
 
@@ -98,7 +108,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
 
     public void AgregarCarga(float cantidad)
     {
-        if (cantidad <= 0f) return;
+        if (cantidad <= 0f || ejecutandoRayoEspumoso) return;
 
         bool estabaListo = EstaListo();
         cargaActual = Mathf.Clamp(cargaActual + cantidad, 0f, cargaMaxima);
@@ -114,7 +124,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
             JefeWineMonster boss = JefeWineMonster.Instancia;
             if (boss != null && !boss.EstaDerrotado)
             {
-                boss.MostrarMensajeBanner("★ ¡SUPER CORCHAZO LISTO! Presiona [Q] o [Click Der.] para golpear al Jefe ★", 3.2f);
+                boss.MostrarMensajeBanner("★ ¡SÚPER LISTO! [Q] Botella Explosiva  |  [E] Rayo Espumoso ★", 3.4f);
             }
         }
 
@@ -123,18 +133,27 @@ public class JugadorGolpeEspecial : MonoBehaviour
 
     private bool SePresionoTeclaEspecial()
     {
-        if (Keyboard.current != null &&
-            (Keyboard.current.qKey.wasPressedThisFrame || Keyboard.current.rKey.wasPressedThisFrame))
+        if (Keyboard.current != null)
         {
-            return true;
+            // Si el jugador está hablando o cerca del NPC guía, [Q] se reserva para el diálogo
+            if (Keyboard.current.qKey.wasPressedThisFrame && !GuiaMonstruosNPC.EstaCercaDeGuiaOAbierto)
+                return true;
+
+            if (Keyboard.current.rKey.wasPressedThisFrame)
+                return true;
         }
 
-        if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame)
+        if (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame && !GuiaMonstruosNPC.EstaCercaDeGuiaOAbierto)
         {
             return true;
         }
 
         return false;
+    }
+
+    private bool SePresionoTeclaRayoEspumoso()
+    {
+        return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
     }
 
     private void DispararSuperCorchazo()
@@ -158,7 +177,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
             audioSource.PlayOneShot(sonidoLanzarSuperCorcho, 0.95f);
         }
 
-        // Destello dorado de descorche en el punto de disparo
+        // Destello dorado de lanzamiento
         EnemyDeathFeedback.SpawnRuntimeGrapeJuiceSplash(
             spawnPos,
             16,
@@ -167,6 +186,29 @@ public class JugadorGolpeEspecial : MonoBehaviour
         );
 
         StartCoroutine(RetrocesoEspecialRoutine(dir));
+        ActualizarHUD();
+    }
+
+    private void DispararRayoEspumoso()
+    {
+        cargaActual = 0f;
+        yaAvisoListo = false;
+        ejecutandoRayoEspumoso = true;
+        siguienteDisparoPermitido = Time.time + cooldownDisparo;
+
+        RayoVinoEspumoso.Iniciar(
+            transform,
+            spriteRenderer,
+            playerAttack,
+            danoRayoEspumosoAlJefe,
+            () =>
+            {
+                ejecutandoRayoEspumoso = false;
+                siguienteDisparoPermitido = Time.time + 0.25f;
+                ActualizarHUD();
+            }
+        );
+
         ActualizarHUD();
     }
 
@@ -196,15 +238,24 @@ public class JugadorGolpeEspecial : MonoBehaviour
 
         if (textoEstadoEspecial != null)
         {
-            if (EstaListo())
+            textoEstadoEspecial.resizeTextForBestFit = true;
+            textoEstadoEspecial.resizeTextMinSize = 9;
+            textoEstadoEspecial.resizeTextMaxSize = 12;
+
+            if (ejecutandoRayoEspumoso)
             {
-                textoEstadoEspecial.text = "★ SUPER CORCHAZO LISTO [Q / Click Der.] ★";
+                textoEstadoEspecial.text = "★ ¡RAYO DE VINO ESPUMOSO! ★";
+                textoEstadoEspecial.color = new Color(1.0f, 0.98f, 0.80f, 1f);
+            }
+            else if (EstaListo())
+            {
+                textoEstadoEspecial.text = "★ SÚPER: [Q] Botella | [E] Espumoso ★";
                 textoEstadoEspecial.color = new Color(1.0f, 0.96f, 0.45f, 1f);
             }
             else
             {
                 int pct = Mathf.FloorToInt((cargaActual / Mathf.Max(1f, cargaMaxima)) * 100f);
-                textoEstadoEspecial.text = $"SUPER CORCHAZO: {pct}%  (Pelea para cargar)";
+                textoEstadoEspecial.text = $"SÚPER VINO: {pct}%  ([Q] Botella / [E] Espuma)";
                 textoEstadoEspecial.color = new Color(0.95f, 0.88f, 0.72f, 1f);
             }
         }

@@ -639,7 +639,53 @@ public class JefeWineMonster : MonoBehaviour
             new Color(0.95f, 0.14f, 0.28f, 1f)
         );
 
-        MostrarMensajeBanner($"★ ¡SUPER CORCHAZO DE RESERVA! -{danoReal} HP ★", 2.4f);
+        MostrarMensajeBanner($"★ ¡BOTELLA EXPLOSIVA! -{danoReal} HP ★", 2.4f);
+
+        if (rutinaFlash != null) StopCoroutine(rutinaFlash);
+        rutinaFlash = StartCoroutine(FlashSuperGolpeRoutine());
+
+        if (!enFase2 && currentHealth > 0 && currentHealth <= maxHealth / 2)
+        {
+            enFase2 = true;
+            StartCoroutine(TransicionFase2Routine());
+        }
+
+        ActualizarHUD();
+
+        if (currentHealth <= 0)
+        {
+            IniciarDerrotaYSellado();
+        }
+    }
+
+    /// <summary>
+    /// Impacto continuo del segundo súper "¡RAYO DE VINO ESPUMOSO!" (tecla E).
+    /// </summary>
+    public void RecibirRayoEspumoso(int danoTick = 50, bool mostrarBanner = false)
+    {
+        if (EstaDerrotado) return;
+
+        if (!combateIniciado)
+        {
+            IniciarCombate();
+        }
+
+        int danoReal = Mathf.Max(10, danoTick);
+        currentHealth = Mathf.Max(0, currentHealth - danoReal);
+
+        ReproducirSonido(sonidoGolpe, 0.72f);
+
+        EnemyDeathFeedback.SpawnRuntimeGrapeJuiceSplash(
+            transform.position + new Vector3(Random.Range(-0.9f, 0.9f), Random.Range(-0.3f, 0.9f), 0f),
+            10,
+            new Color(1.0f, 0.98f, 0.84f, 1f),
+            new Color(0.98f, 0.82f, 0.30f, 1f)
+        );
+
+        if (mostrarBanner)
+        {
+            MostrarMensajeBanner("★ ¡RAYO DE VINO ESPUMOSO! ★", 2.4f);
+        }
 
         if (rutinaFlash != null) StopCoroutine(rutinaFlash);
         rutinaFlash = StartCoroutine(FlashSuperGolpeRoutine());
