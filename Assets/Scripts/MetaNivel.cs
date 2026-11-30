@@ -160,13 +160,18 @@ public class MetaNivel : MonoBehaviour
         int bonoVida = Mathf.RoundToInt(vidaRestante * multiplicadorBonoVida);
         int puntuacionTotal = puntosUvas + bonoVida;
 
-        // 3. Reproducir sonido de victoria si está asignado
+        // 3. Reproducir sonido de victoria si está asignado (respetando GestorAudioJuego.VolumenSFX)
         if (sonidoMetaCompletada != null)
         {
             if (audioSource != null)
+            {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoMetaCompletada, volumenMeta);
+            }
             else
+            {
                 CorazonVida.ReproducirSonidoPersistente(sonidoMetaCompletada, transform.position, volumenMeta);
+            }
         }
 
         // 4. Desactivar controles de movimiento/ataque del jugador
@@ -247,17 +252,55 @@ public class MetaNivel : MonoBehaviour
         Debug.Log($"[MetaNivel] ¡Nivel 1 Completado! Uvas: {UvasEliminadas} ({puntosUvas} pts) + Bono Vida ({bonoVida} pts) = TOTAL: {puntuacionTotal} pts.");
     }
 
+    private bool cargandoSiguienteEscena = false;
+
     /// <summary>
     /// Conectado al evento OnClick() del botón "Siguiente Nivel".
-    /// Restablece Time.timeScale = 1f y carga la siguiente escena en Build Settings (o recarga la actual si no existe la escena 2).
+    /// Ejecuta la transición reutilizable de Círculo Negro (Iris Wipe) y carga la siguiente escena en Build Settings.
     /// </summary>
     public void CargarSiguienteNivel()
+    {
+        if (cargandoSiguienteEscena)
+            return;
+
+        cargandoSiguienteEscena = true;
+        if (botonSiguienteNivel != null)
+            botonSiguienteNivel.interactable = false;
+
+        TransicionCirculoNegro iris = TransicionCirculoNegro.ObtenerOCrearEnCanvas();
+        if (iris != null)
+        {
+            iris.EjecutarCierreCircular(EjecutarCambioEscenaDirecto, null, 1.4f);
+        }
+        else
+        {
+            EjecutarCambioEscenaDirecto();
+        }
+    }
+
+    private void EjecutarCambioEscenaDirecto()
     {
         Time.timeScale = 1f;
         ReiniciarContadores();
         CheckpointCava.LimpiarCheckpoint();
 
         Scene escenaActual = SceneManager.GetActiveScene();
+
+        // Al completar el Nivel 1 ("Nivel1" o "nivel1nocompleto"), cargar directamente la escena "Nivel2"
+        if (escenaActual.name == "Nivel1" || escenaActual.name == "nivel1nocompleto")
+        {
+            if (Application.CanStreamedLevelBeLoaded("Nivel2"))
+            {
+                SceneManager.LoadScene("Nivel2");
+                return;
+            }
+            if (Application.CanStreamedLevelBeLoaded("Assets/Scenes/Nivel2.unity"))
+            {
+                SceneManager.LoadScene("Assets/Scenes/Nivel2.unity");
+                return;
+            }
+        }
+
         int siguienteIndice = escenaActual.buildIndex + 1;
 
         if (escenaActual.buildIndex >= 0 && siguienteIndice < SceneManager.sceneCountInBuildSettings)

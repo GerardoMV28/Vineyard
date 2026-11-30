@@ -31,7 +31,8 @@ public static class MerlotEnemyAutoSetup
 
         string activeSceneName = EditorSceneManager.GetActiveScene().name;
         if (!string.IsNullOrEmpty(activeSceneName) &&
-            (activeSceneName.Contains("Nivel2") || activeSceneName.Contains("Nivel3") || activeSceneName.Contains("Nivel4")))
+            (activeSceneName.Contains("Intro") || activeSceneName.Contains("Start") ||
+             activeSceneName.Contains("Nivel2") || activeSceneName.Contains("Nivel3") || activeSceneName.Contains("Nivel4")))
             return;
 
         bool needsMerlotPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(MerlotPrefabPath) == null;
@@ -44,7 +45,7 @@ public static class MerlotEnemyAutoSetup
         }
         else
         {
-            if (UnityEngine.Object.FindFirstObjectByType<MerlotGrapeEnemy>() == null)
+            if (UnityEngine.Object.FindAnyObjectByType<MerlotGrapeEnemy>() == null)
             {
                 SpawnGrapesInScene();
             }
@@ -78,7 +79,7 @@ public static class MerlotEnemyAutoSetup
         GameObject merlotPrefab = CreateOrUpdateMerlotPrefab(merlotSprites, seedPrefab);
 
         // Asegurar que el Jugador tenga HealthSystem (100 HP)
-        MovimientoJugador player = UnityEngine.Object.FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador player = UnityEngine.Object.FindAnyObjectByType<MovimientoJugador>();
         if (player != null && player.GetComponent<HealthSystem>() == null)
         {
             player.gameObject.AddComponent<HealthSystem>();
@@ -442,7 +443,7 @@ public static class MerlotEnemyAutoSetup
         };
 
         int sueloMask = LayerMask.GetMask("Suelo");
-        MovimientoJugador player = UnityEngine.Object.FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador player = UnityEngine.Object.FindAnyObjectByType<MovimientoJugador>();
 
         for (int i = 0; i < strategicSpawns.Length; i++)
         {

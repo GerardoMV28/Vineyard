@@ -380,7 +380,7 @@ public static class VineyardAttackAutoSetup
 
     private static void ConfigurePlayerInScene(bool silent, GameObject corkPrefabOverride = null)
     {
-        MovimientoJugador playerMove = Object.FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador playerMove = Object.FindAnyObjectByType<MovimientoJugador>();
         if (playerMove == null) return;
 
         GameObject playerObj = playerMove.gameObject;

@@ -78,11 +78,11 @@ public class TitleScreenOpener : MonoBehaviour
     [Tooltip("Duración del desvanecimiento tenue para revelar el Nivel 1 (segundos)")]
     public float duracionTransicionTenue = 1.15f;
 
-    [Tooltip("Si está activo, carga otra escena al terminar la cinemática; si no, revela el Nivel 1 actual")]
-    public bool cargarEscenaAlTerminar = false;
+    [Tooltip("Si está activo, carga la escena de cinemática Intro_Grapefall al pulsar Start Game")]
+    public bool cargarEscenaAlTerminar = true;
 
-    [Tooltip("Nombre de la escena del Nivel 1 si se usa desde una escena de menú separada")]
-    public string nombreEscenaNivel1 = "nivel1nocompleto";
+    [Tooltip("Nombre de la escena a cargar al terminar el zoom de Start Game (Intro_Grapefall)")]
+    public string nombreEscenaNivel1 = "Intro_Grapefall";
 
     private bool haIniciadoCinematica = false;
     private bool estaHoverBoton = false;
@@ -104,8 +104,9 @@ public class TitleScreenOpener : MonoBehaviour
         ConfigurarFuentesDeAudio();
         AutoVincularReferenciasSiFaltan();
 
-        // Si venimos de darle "Jugar de nuevo" en Game Over, omitimos la portada para ir directo a la acción
-        if (OmitirOpenerEnReinicio && !cargarEscenaAlTerminar)
+        // Si venimos de darle "Jugar de nuevo" en Game Over o regresamos desde la cinemática Intro_Grapefall,
+        // omitimos la portada para ir directo a la acción del Nivel 1
+        if (OmitirOpenerEnReinicio)
         {
             OmitirOpenerEnReinicio = false;
             Time.timeScale = 1f;
@@ -332,12 +333,26 @@ public class TitleScreenOpener : MonoBehaviour
             yield return null;
         }
 
-        // Si estamos en una escena independiente de menú, cargamos la escena del Nivel 1
-        if (cargarEscenaAlTerminar && !string.IsNullOrEmpty(nombreEscenaNivel1))
+        // Al pulsar START GAME, cargamos la escena de cinemática inicial "Intro_Grapefall"
+        string escenaACargar = string.IsNullOrWhiteSpace(nombreEscenaNivel1) ? "Intro_Grapefall" : nombreEscenaNivel1.Trim();
+        if (cargarEscenaAlTerminar && Application.CanStreamedLevelBeLoaded(escenaACargar))
         {
+            if (musicAudioSource != null)
+                musicAudioSource.Stop();
+
             OmitirOpenerEnReinicio = true;
             Time.timeScale = 1f;
-            SceneManager.LoadScene(nombreEscenaNivel1);
+            SceneManager.LoadScene(escenaACargar);
+            yield break;
+        }
+        else if (Application.CanStreamedLevelBeLoaded("Intro_Grapefall"))
+        {
+            if (musicAudioSource != null)
+                musicAudioSource.Stop();
+
+            OmitirOpenerEnReinicio = true;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene("Intro_Grapefall");
             yield break;
         }
 
@@ -510,7 +525,7 @@ public class TitleScreenOpener : MonoBehaviour
     {
         if (openerRootPanel == null)
         {
-            Canvas canvas = FindFirstObjectByType<Canvas>();
+            Canvas canvas = FindAnyObjectByType<Canvas>();
             if (canvas != null)
             {
                 Transform t = canvas.transform.Find("TitleScreenOpenerPanel");
@@ -555,7 +570,7 @@ public class TitleScreenOpener : MonoBehaviour
 
     private void EnsureEventSystemExists()
     {
-        if (FindFirstObjectByType<EventSystem>() == null)
+        if (FindAnyObjectByType<EventSystem>() == null)
         {
             GameObject es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();

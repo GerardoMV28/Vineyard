@@ -63,7 +63,8 @@ public static class VineyardHUDAndGameOverSetup
 
         string activeSceneName = EditorSceneManager.GetActiveScene().name;
         if (!string.IsNullOrEmpty(activeSceneName) &&
-            (activeSceneName.Contains("Nivel2") || activeSceneName.Contains("Nivel3") || activeSceneName.Contains("Nivel4")))
+            (activeSceneName.Contains("Intro") || activeSceneName.Contains("Start") ||
+             activeSceneName.Contains("Nivel2") || activeSceneName.Contains("Nivel3") || activeSceneName.Contains("Nivel4")))
             return;
 
         bool needsVersionUpdate = EditorPrefs.GetInt(SetupVersionPrefKey, 0) < CurrentSetupVersion;
@@ -72,10 +73,10 @@ public static class VineyardHUDAndGameOverSetup
                                 AssetDatabase.LoadAssetAtPath<Sprite>(LevelCompleteBgSpritePath) == null ||
                                 AssetDatabase.LoadAssetAtPath<Sprite>(OpenerBgSpritePath) == null;
         bool needsCanvasSlider = GameObject.Find("PlayerHealthSlider") == null;
-        bool needsGameOver = Object.FindFirstObjectByType<GameOverManager>() == null;
-        bool needsOpener = Object.FindFirstObjectByType<TitleScreenOpener>() == null;
-        bool needsMeta = Object.FindFirstObjectByType<MetaNivel>() == null;
-        bool needsCorazones = Object.FindFirstObjectByType<CorazonVida>() == null;
+        bool needsGameOver = Object.FindAnyObjectByType<GameOverManager>() == null;
+        bool needsOpener = Object.FindAnyObjectByType<TitleScreenOpener>() == null;
+        bool needsMeta = Object.FindAnyObjectByType<MetaNivel>() == null;
+        bool needsCorazones = Object.FindAnyObjectByType<CorazonVida>() == null;
         bool needsSplashPrefab = AssetDatabase.LoadAssetAtPath<ParticleSystem>(SplashPrefabPath) == null;
 
         if (needsVersionUpdate || needsGameOverArt || needsCanvasSlider || needsGameOver || needsOpener || needsMeta || needsCorazones || needsSplashPrefab)
@@ -178,7 +179,7 @@ public static class VineyardHUDAndGameOverSetup
         );
 
         // Configurar el Jugador con HealthSystem (100 HP) y Audio de disparo de corcho
-        MovimientoJugador playerMove = Object.FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador playerMove = Object.FindAnyObjectByType<MovimientoJugador>();
         if (playerMove != null)
         {
             GameObject playerObj = playerMove.gameObject;
@@ -214,7 +215,7 @@ public static class VineyardHUDAndGameOverSetup
         }
 
         // Asegurar que todas las uvas en escena tengan EnemyDeathFeedback y AudioClips asignados
-        MerlotGrapeEnemy[] sceneGrapes = Object.FindObjectsByType<MerlotGrapeEnemy>(FindObjectsSortMode.None);
+        MerlotGrapeEnemy[] sceneGrapes = Object.FindObjectsByType<MerlotGrapeEnemy>();
         foreach (MerlotGrapeEnemy grape in sceneGrapes)
         {
             EnemyDeathFeedback feedback = grape.GetComponent<EnemyDeathFeedback>();
@@ -642,7 +643,7 @@ public static class VineyardHUDAndGameOverSetup
         }
 
         // También actualizar las instancias ya colocadas en la escena
-        MerlotGrapeEnemy[] sceneEnemies = Object.FindObjectsByType<MerlotGrapeEnemy>(FindObjectsSortMode.None);
+        MerlotGrapeEnemy[] sceneEnemies = Object.FindObjectsByType<MerlotGrapeEnemy>();
         foreach (MerlotGrapeEnemy enemy in sceneEnemies)
         {
             EnemyDeathFeedback edf = enemy.GetComponent<EnemyDeathFeedback>();
@@ -695,7 +696,7 @@ public static class VineyardHUDAndGameOverSetup
         out Text levelCompleteTotalScoreText,
         out Button nextLevelButton)
     {
-        if (Object.FindFirstObjectByType<EventSystem>() == null)
+        if (Object.FindAnyObjectByType<EventSystem>() == null)
         {
             GameObject es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -1600,6 +1601,8 @@ public static class VineyardHUDAndGameOverSetup
         openerScript.sfxAudioSource = sfxSource;
         openerScript.musicaChillFondo = bgmChillClip;
         openerScript.sonidoStartGame = sfxStartClip;
+        openerScript.cargarEscenaAlTerminar = true;
+        openerScript.nombreEscenaNivel1 = "Intro_Grapefall";
 
         UnityEventTools.AddPersistentListener(startBtn.onClick, openerScript.AlPresionarStartGame);
 

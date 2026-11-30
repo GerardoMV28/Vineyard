@@ -86,7 +86,7 @@ public class CorazonVida : MonoBehaviour
 
         HealthSystem healthSystem = obj.GetComponent<HealthSystem>();
         if (healthSystem == null)
-            healthSystem = FindFirstObjectByType<HealthSystem>();
+            healthSystem = FindAnyObjectByType<HealthSystem>();
 
         if (healthSystem != null)
         {
@@ -111,11 +111,14 @@ public class CorazonVida : MonoBehaviour
     {
         if (clip == null) return;
 
+        float volFinal = GestorAudioJuego.EscalarVolumenSFX(volumen);
+        if (volFinal <= 0.001f) return;
+
         GameObject tempAudio = new GameObject($"SFX_{clip.name}");
         tempAudio.transform.position = pos;
         AudioSource src = tempAudio.AddComponent<AudioSource>();
         src.clip = clip;
-        src.volume = volumen;
+        src.volume = volFinal;
         src.spatialBlend = 0f; // 2D para que se escuche claro en todo momento
         src.Play();
         Destroy(tempAudio, clip.length + 0.1f);

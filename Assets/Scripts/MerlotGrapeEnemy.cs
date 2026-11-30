@@ -113,7 +113,7 @@ public class MerlotGrapeEnemy : MonoBehaviour
         startPos = transform.position;
 
         // Buscar al jugador automáticamente
-        MovimientoJugador playerMove = FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador playerMove = FindAnyObjectByType<MovimientoJugador>();
         if (playerMove != null)
         {
             playerTransform = playerMove.transform;
@@ -150,7 +150,7 @@ public class MerlotGrapeEnemy : MonoBehaviour
 
         if (playerTransform == null)
         {
-            MovimientoJugador pm = FindFirstObjectByType<MovimientoJugador>();
+            MovimientoJugador pm = FindAnyObjectByType<MovimientoJugador>();
             if (pm != null) playerTransform = pm.transform;
         }
 
@@ -298,16 +298,21 @@ public class MerlotGrapeEnemy : MonoBehaviour
 
     private void SpawnSeedFromMouth()
     {
-        // Reproducir sonido cuando la uva dispara una semilla
+        // Reproducir sonido cuando la uva dispara una semilla respetando GestorAudioJuego.VolumenSFX
         if (sonidoDisparoSemilla != null)
         {
             if (audioSource == null)
                 audioSource = GetComponent<AudioSource>();
 
             if (audioSource != null)
+            {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoDisparoSemilla, volumenAudio);
+            }
             else
+            {
                 CorazonVida.ReproducirSonidoPersistente(sonidoDisparoSemilla, transform.position, volumenAudio);
+            }
         }
 
         Vector3 spawnPos = mouthPoint != null
@@ -354,7 +359,7 @@ public class MerlotGrapeEnemy : MonoBehaviour
         currentHealth -= damageAmount;
         Debug.Log($"[EnemigoUva] ¡Impacto recibido en {name}! Vida: {currentHealth}/{maxHealth}");
 
-        // Reproducir sonido de impacto / muerte
+        // Reproducir sonido de impacto / muerte respetando GestorAudioJuego.VolumenSFX
         if (sonidoImpactoOMuerte != null)
         {
             if (currentHealth <= 0)
@@ -363,6 +368,7 @@ public class MerlotGrapeEnemy : MonoBehaviour
             }
             else if (audioSource != null)
             {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoImpactoOMuerte, volumenAudio);
             }
         }

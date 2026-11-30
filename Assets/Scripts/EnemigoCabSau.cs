@@ -226,7 +226,7 @@ public class EnemigoCabSau : MonoBehaviour
     {
         if (playerTransform != null) return;
 
-        MovimientoJugador mov = FindFirstObjectByType<MovimientoJugador>();
+        MovimientoJugador mov = FindAnyObjectByType<MovimientoJugador>();
         if (mov != null)
         {
             playerTransform = mov.transform;
@@ -345,9 +345,14 @@ public class EnemigoCabSau : MonoBehaviour
         {
             proximoSonidoAlerta = Time.time + 2.2f;
             if (audioSource != null)
+            {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoDetectarJugador, volumenAudio);
+            }
             else
+            {
                 CorazonVida.ReproducirSonidoPersistente(sonidoDetectarJugador, transform.position, volumenAudio);
+            }
         }
     }
 
@@ -489,6 +494,7 @@ public class EnemigoCabSau : MonoBehaviour
         {
             if (sonidoRecibirDano != null && audioSource != null)
             {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoRecibirDano, volumenAudio);
             }
 

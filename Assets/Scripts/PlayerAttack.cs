@@ -158,16 +158,22 @@ public class PlayerAttack : MonoBehaviour
 
     private void Shoot()
     {
-        // 0. Reproducir sonido de lanzar corcho (SFX)
+        // 0. Reproducir sonido de lanzar corcho (SFX) respetando GestorAudioJuego.VolumenSFX
         if (sonidoLanzarCorcho != null)
         {
             if (audioSource == null)
                 audioSource = GetComponent<AudioSource>();
 
+            float volSFX = GestorAudioJuego.EscalarVolumenSFX(volumenDisparo);
             if (audioSource != null)
+            {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoLanzarCorcho, volumenDisparo);
+            }
             else
-                AudioSource.PlayClipAtPoint(sonidoLanzarCorcho, transform.position, volumenDisparo);
+            {
+                AudioSource.PlayClipAtPoint(sonidoLanzarCorcho, transform.position, volSFX);
+            }
         }
 
         // 1. Disparar animación en el Animator (si tiene el parámetro Attack)
