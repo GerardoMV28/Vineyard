@@ -146,7 +146,6 @@ public class PlayerAttack : MonoBehaviour
 
             if (Keyboard.current != null &&
                 (Keyboard.current.fKey.wasPressedThisFrame ||
-                 Keyboard.current.eKey.wasPressedThisFrame ||
                  Keyboard.current.jKey.wasPressedThisFrame ||
                  Keyboard.current.enterKey.wasPressedThisFrame))
             {
