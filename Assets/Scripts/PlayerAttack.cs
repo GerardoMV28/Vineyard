@@ -49,6 +49,29 @@ public class PlayerAttack : MonoBehaviour
     private float facingDirection = 1f;
     private Vector3 originalScale;
     private Coroutine attackAnimCoroutine;
+    private bool disparoTactilPendiente = false;
+
+    /// <summary>
+    /// Método público llamado al presionar el botón táctil móvil "CORCHO".
+    /// </summary>
+    public void DispararDesdeBotonTactil()
+    {
+        if (!enabled || Time.timeScale <= 0f)
+            return;
+
+        if (Time.time >= nextFireTime)
+        {
+            UpdateFacingDirection();
+            UpdateFirePointPosition();
+            Shoot();
+            nextFireTime = Time.time + fireCooldown;
+            disparoTactilPendiente = false;
+        }
+        else
+        {
+            disparoTactilPendiente = true;
+        }
+    }
 
     private void Awake()
     {
@@ -138,11 +161,25 @@ public class PlayerAttack : MonoBehaviour
     {
         bool pressed = false;
 
-        // Soporte para el nuevo Input System (usado en MovimientoJugador.cs)
+        if (disparoTactilPendiente ||
+            ControlesTactilesMovil.ConsumirDisparoTactilPulsado() ||
+            ControlesTactilesMovil.ManteniendoDisparoTactil)
+        {
+            disparoTactilPendiente = false;
+            return true;
+        }
+
+        // Soporte para el nuevo Input System (usado en MovimientoJugador.cs) en PC
         if (shootWithClickOrKey)
         {
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-                pressed = true;
+            {
+                // Si el clic fue sobre un botón táctil (<, >, Saltar, Táctil On/Off), no disparar por accidente
+                if (!ControlesTactilesMovil.EstaPunteroSobreBotonTactil())
+                {
+                    pressed = true;
+                }
+            }
 
             if (Keyboard.current != null &&
                 (Keyboard.current.fKey.wasPressedThisFrame ||

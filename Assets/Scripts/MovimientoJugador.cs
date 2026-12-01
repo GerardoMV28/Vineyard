@@ -40,11 +40,39 @@ public class MovimientoJugador : MonoBehaviour
     private Animator animator;
 
     private float movimientoHorizontal;
+    private float entradaHorizontalTactil;
+    private bool manteniendoSaltoTactil;
+    private bool saltoTactilPendiente;
     private bool enElSuelo;
     private bool manteniendoSalto;
     private float contadorCoyote;
     private float contadorBufferSalto;
     private float tiempoUltimoSalto = -1f;
+
+    /// <summary>
+    /// Recibe la entrada horizontal continua (-1f, 0f o 1f) desde los botones táctiles móviles "<" y ">".
+    /// </summary>
+    public void EstablecerEntradaTactilHorizontal(float valor)
+    {
+        entradaHorizontalTactil = Mathf.Clamp(valor, -1f, 1f);
+    }
+
+    /// <summary>
+    /// Registra una pulsación del botón táctil "Saltar" en el buffer de salto del jugador.
+    /// </summary>
+    public void SolicitarSaltoTactil()
+    {
+        saltoTactilPendiente = true;
+        contadorBufferSalto = tiempoBufferSalto;
+    }
+
+    /// <summary>
+    /// Actualiza si el jugador mantiene presionado el botón táctil "Saltar" (para controlar la altura del salto).
+    /// </summary>
+    public void EstablecerManteniendoSaltoTactil(bool manteniendo)
+    {
+        manteniendoSaltoTactil = manteniendo;
+    }
 
     private static PhysicsMaterial2D cachedZeroFrictionMat;
 
@@ -108,22 +136,38 @@ public class MovimientoJugador : MonoBehaviour
 
     void Update()
     {
-        if (Time.timeScale <= 0f || Keyboard.current == null)
+        if (Time.timeScale <= 0f)
         {
             movimientoHorizontal = 0f;
             return;
         }
 
-        movimientoHorizontal = 0f;
+        float entradaTeclado = 0f;
 
-        if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+        if (Keyboard.current != null)
         {
-            movimientoHorizontal = -1f;
+            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed)
+            {
+                entradaTeclado = -1f;
+            }
+            else if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
+            {
+                entradaTeclado = 1f;
+            }
         }
-        else if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed)
+
+#if ENABLE_LEGACY_INPUT_MANAGER
+        if (Mathf.Abs(entradaTeclado) < 0.01f)
         {
-            movimientoHorizontal = 1f;
+            entradaTeclado = Input.GetAxisRaw("Horizontal");
         }
+#endif
+
+        float entradaTactil = Mathf.Abs(entradaHorizontalTactil) > 0.01f
+            ? entradaHorizontalTactil
+            : ControlesTactilesMovil.EntradaHorizontalTactil;
+
+        movimientoHorizontal = Mathf.Clamp(entradaTeclado + entradaTactil, -1f, 1f);
 
         // Girar el sprite
         if (spriteRenderer != null)
@@ -152,14 +196,23 @@ public class MovimientoJugador : MonoBehaviour
             contadorCoyote -= Time.deltaTime;
         }
 
-        // Buffer de salto para que nunca se "trague" una pulsación al aterrizar
-        bool saltoPulsado = Keyboard.current.spaceKey.wasPressedThisFrame ||
-                            (permitirSaltoConWYFlechaArriba &&
-                             (Keyboard.current.wKey.wasPressedThisFrame || Keyboard.current.upArrowKey.wasPressedThisFrame));
+        // Buffer de salto (Teclado + Botón Táctil Móvil) para que nunca se "trague" una pulsación al aterrizar
+        bool saltoTecladoPulsado = Keyboard.current != null &&
+                                   (Keyboard.current.spaceKey.wasPressedThisFrame ||
+                                    (permitirSaltoConWYFlechaArriba &&
+                                     (Keyboard.current.wKey.wasPressedThisFrame || Keyboard.current.upArrowKey.wasPressedThisFrame)));
 
-        manteniendoSalto = Keyboard.current.spaceKey.isPressed ||
-                           (permitirSaltoConWYFlechaArriba &&
-                            (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed));
+        bool saltoTactilPulsado = saltoTactilPendiente || ControlesTactilesMovil.ConsumirSaltoTactilPulsado();
+        saltoTactilPendiente = false;
+
+        bool saltoPulsado = saltoTecladoPulsado || saltoTactilPulsado;
+
+        bool manteniendoTeclado = Keyboard.current != null &&
+                                  (Keyboard.current.spaceKey.isPressed ||
+                                   (permitirSaltoConWYFlechaArriba &&
+                                    (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed)));
+
+        manteniendoSalto = manteniendoTeclado || manteniendoSaltoTactil || ControlesTactilesMovil.ManteniendoSaltoTactil;
 
         if (saltoPulsado)
         {
