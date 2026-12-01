@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
 using System.IO;
 using TMPro;
 using UnityEditor;
@@ -9,17 +10,28 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Creador y configurador automático del Prefab "Assets/Prefabs/CanvasControlesMovil.prefab"
-/// y su instancia "CanvasControlesMovil" en todas las escenas jugables:
-/// Nivel1.unity (y nivel1nocompleto.unity si existe), Nivel2.unity, Nivel3.unity y Nivel4.unity.
-/// 100% compatible con Unity 6.6 (usa FindAnyObjectByType, sin GetInstanceID).
+/// Generador y configurador automático de:
+/// 1) Sprites circulares y tipo píldora anti-aliased en Assets/Art/UI/:
+///    - SpriteCirculoTactil.png
+///    - SpriteAroCircularTactil.png
+///    - SpritePildoraRedondeada.png
+///    - SpriteBordePildora.png
+/// 2) Prefab reutilizable Assets/Prefabs/CanvasControlesMovil.prefab (con Joystick Virtual Circular 2D,
+///    botones circulares translúcidos CORCHO, SALTAR y botón contextual SÚPER con borde dorado).
+/// 3) Instalación y guardado en Nivel1, Nivel2, Nivel3 y Nivel4.
+/// 100% compatible con Unity 6.6 (sin GetInstanceID ni FindFirstObjectByType; crea objetos UI con typeof(RectTransform)).
 /// </summary>
 [InitializeOnLoad]
 public static class MobileTouchControlsAutoSetup
 {
     public const string MobileCanvasPrefabPath = "Assets/Prefabs/CanvasControlesMovil.prefab";
-    private const string BadgeSpritePath = "Assets/Art/Cinematics/Intro/badge_siguiente_rpg16bit.png";
     private const string CustomTmpFontAssetPath = "Assets/UI/VineyardNarradorTMPFont.asset";
+
+    private const string UiArtFolder = "Assets/Art/UI";
+    private const string SpriteCirculoPath = "Assets/Art/UI/SpriteCirculoTactil.png";
+    private const string SpriteAroCirculoPath = "Assets/Art/UI/SpriteAroCircularTactil.png";
+    private const string SpritePildoraPath = "Assets/Art/UI/SpritePildoraRedondeada.png";
+    private const string SpriteBordePildoraPath = "Assets/Art/UI/SpriteBordePildora.png";
 
     private static readonly string[] PlayableLevelScenes = new string[]
     {
@@ -31,7 +43,7 @@ public static class MobileTouchControlsAutoSetup
     };
 
     private const string SetupPrefKey = "Vineyard_MobileTouchControls_SetupVersion";
-    private const int CurrentVersion = 2;
+    private const int CurrentVersion = 7;
 
     static MobileTouchControlsAutoSetup()
     {
@@ -45,14 +57,15 @@ public static class MobileTouchControlsAutoSetup
 
         bool needsVersion = EditorPrefs.GetInt(SetupPrefKey, 0) < CurrentVersion;
         bool needsPrefab = !File.Exists(MobileCanvasPrefabPath);
+        bool needsSprites = !File.Exists(SpriteCirculoPath) || !File.Exists(SpritePildoraPath);
 
-        if (needsVersion || needsPrefab)
+        if (needsVersion || needsPrefab || needsSprites)
         {
             InstallMobileControlsInAllLevels(showDialog: false);
         }
     }
 
-    [MenuItem("Herramientas Vineyard/Instalar Controles Táctiles Móviles (WebGL) en Nivel 1 a Nivel 4")]
+    [MenuItem("Herramientas Vineyard/Instalar Controles Táctiles Móviles (Joystick 2D Circular + Súper) en Nivel 1 a Nivel 4")]
     public static void InstallFromMenu()
     {
         InstallMobileControlsInAllLevels(showDialog: true);
@@ -60,16 +73,28 @@ public static class MobileTouchControlsAutoSetup
 
     public static void InstallMobileControlsInAllLevels(bool showDialog)
     {
-        if (!AssetDatabase.IsValidFolder("Assets/Prefabs"))
-            AssetDatabase.CreateFolder("Assets", "Prefabs");
+        EnsureDirectories();
+
+        // 1. Generar/importar los sprites circulares y píldora anti-aliased en Assets/Art/UI/
+        GenerateAndImportTouchSprites(
+            out Sprite circuloSprite,
+            out Sprite aroCirculoSprite,
+            out Sprite pildoraSprite,
+            out Sprite bordePildoraSprite
+        );
 
         TMP_FontAsset font = LoadBestTmpFont();
-        Sprite badgeSprite = AssetDatabase.LoadAssetAtPath<Sprite>(BadgeSpritePath);
 
-        // 1. Crear o actualizar el Prefab reutilizable Assets/Prefabs/CanvasControlesMovil.prefab
-        GameObject prefabAsset = CreateOrUpdateMobileControlsPrefab(font, badgeSprite);
+        // 2. Crear o actualizar Assets/Prefabs/CanvasControlesMovil.prefab
+        GameObject prefabAsset = CreateOrUpdateMobileControlsPrefab(
+            font,
+            circuloSprite,
+            aroCirculoSprite,
+            pildoraSprite,
+            bordePildoraSprite
+        );
 
-        // 2. Recordar la escena abierta actualmente para restaurarla al terminar
+        // 3. Recordar escena abierta para restaurarla al finalizar
         Scene initialScene = EditorSceneManager.GetActiveScene();
         string initialScenePath = initialScene.path;
         if (initialScene.isDirty && !string.IsNullOrEmpty(initialScenePath))
@@ -77,7 +102,7 @@ public static class MobileTouchControlsAutoSetup
             EditorSceneManager.SaveOpenScenes();
         }
 
-        // 3. Recorrer Nivel1, Nivel2, Nivel3 y Nivel4, instanciar/actualizar CanvasControlesMovil y guardar cada escena
+        // 4. Instanciar/actualizar CanvasControlesMovil y guardar Nivel1, Nivel2, Nivel3 y Nivel4
         foreach (string scenePath in PlayableLevelScenes)
         {
             if (!File.Exists(scenePath))
@@ -87,7 +112,14 @@ public static class MobileTouchControlsAutoSetup
                 ? EditorSceneManager.GetActiveScene()
                 : EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
 
-            ConfigureMobileControlsInOpenScene(font, badgeSprite, prefabAsset);
+            ConfigureMobileControlsInOpenScene(
+                font,
+                circuloSprite,
+                aroCirculoSprite,
+                pildoraSprite,
+                bordePildoraSprite,
+                prefabAsset
+            );
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
@@ -107,69 +139,170 @@ public static class MobileTouchControlsAutoSetup
         if (showDialog)
         {
             EditorUtility.DisplayDialog(
-                "Grapefall - Controles Táctiles Móviles (WebGL) Instalados",
-                "¡Se instaló y guardó 'CanvasControlesMovil' en Nivel 1, Nivel 2, Nivel 3 y Nivel 4!\n\n" +
-                "• Prefab creado en: Assets/Prefabs/CanvasControlesMovil.prefab\n" +
-                "• Esquina inferior izquierda: Botones '<' (Izquierda) y '>' (Derecha) con IPointerDown/Up/Exit.\n" +
-                "• Esquina inferior derecha: Botones 'CORCHO' (abajo/izquierda) y 'SALTAR' (arriba/derecha).\n" +
-                "• Esquina superior derecha: Botón discreto 'TÁCTIL: ON/OFF' para probarlo en PC.\n" +
-                "• Estética 16-bit color vino (#4A0E24, alpha ~0.65) con borde plateado claro.",
+                "Grapefall - Controles Táctiles Circulares 2D Instalados",
+                "¡Se actualizó 'CanvasControlesMovil.prefab' y se guardaron Nivel 1, Nivel 2, Nivel 3 y Nivel 4!\n\n" +
+                "1. Sprites procedurales suavizados guardados en Assets/Art/UI/ (SpriteCirculoTactil, SpriteAroCircularTactil, SpritePildoraRedondeada).\n" +
+                "2. Joystick Virtual Circular translúcido (220x220 px + perilla 95x95 px, zona muerta 0.2f) conectado a MovimientoJugador (X) y EscaleraMano (Y).\n" +
+                "3. Botones circulares en esquina inferior derecha: CORCHO, SALTAR y los 2 Súpers contextuales independientes (125x125 px, #4A0E24 alpha 0.24 -> 0.50):\n" +
+                "   • ESPUMOSO (borde dorado/espumoso -> Rayo de Vino Espumoso)\n" +
+                "   • BOTELLA (borde rubí/plateado -> Botella Explosiva)\n" +
+                "   Ambos aparecen simultáneamente al cargar 100% y se ocultan al lanzar cualquiera de los dos.\n" +
+                "4. Botón tipo píldora 'TÁCTIL: ON/OFF' arriba a la derecha para probar fácilmente en PC.",
                 "¡Excelente!"
             );
         }
     }
 
-    private static GameObject CreateOrUpdateMobileControlsPrefab(TMP_FontAsset font, Sprite badgeSprite)
+    private static void EnsureDirectories()
     {
-        GameObject root = new GameObject("CanvasControlesMovil");
+        if (!AssetDatabase.IsValidFolder("Assets/Prefabs"))
+            AssetDatabase.CreateFolder("Assets", "Prefabs");
+        if (!AssetDatabase.IsValidFolder("Assets/Art"))
+            AssetDatabase.CreateFolder("Assets", "Art");
+        if (!AssetDatabase.IsValidFolder(UiArtFolder))
+            AssetDatabase.CreateFolder("Assets/Art", "UI");
+    }
+
+    private static void GenerateAndImportTouchSprites(
+        out Sprite circuloSprite,
+        out Sprite aroCirculoSprite,
+        out Sprite pildoraSprite,
+        out Sprite bordePildoraSprite)
+    {
+        SaveTextureAsPngIfNeeded(SpriteCirculoPath, () => ControlesTactilesMovil.CrearTexturaCirculoRelleno(256));
+        SaveTextureAsPngIfNeeded(SpriteAroCirculoPath, () => ControlesTactilesMovil.CrearTexturaCirculoAro(256, 0.032f));
+        SaveTextureAsPngIfNeeded(SpritePildoraPath, () => ControlesTactilesMovil.CrearTexturaPildora(256, 72, soloBorde: false));
+        SaveTextureAsPngIfNeeded(SpriteBordePildoraPath, () => ControlesTactilesMovil.CrearTexturaPildora(256, 72, soloBorde: true));
+
+        ConfigureAntiAliasedUiSprite(SpriteCirculoPath, Vector4.zero);
+        ConfigureAntiAliasedUiSprite(SpriteAroCirculoPath, Vector4.zero);
+        ConfigureAntiAliasedUiSprite(SpritePildoraPath, new Vector4(36f, 0f, 36f, 0f));
+        ConfigureAntiAliasedUiSprite(SpriteBordePildoraPath, new Vector4(36f, 0f, 36f, 0f));
+
+        circuloSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteCirculoPath);
+        aroCirculoSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteAroCirculoPath);
+        pildoraSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpritePildoraPath);
+        bordePildoraSprite = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteBordePildoraPath);
+    }
+
+    private static void SaveTextureAsPngIfNeeded(string assetPath, System.Func<Texture2D> generator)
+    {
+        Texture2D tex = generator();
+        if (tex == null)
+            return;
+
+        File.WriteAllBytes(assetPath, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+    }
+
+    private static void ConfigureAntiAliasedUiSprite(string assetPath, Vector4 border)
+    {
+        TextureImporter imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+        if (imp == null)
+            return;
+
+        imp.textureType = TextureImporterType.Sprite;
+        imp.spriteImportMode = SpriteImportMode.Single;
+        imp.filterMode = FilterMode.Bilinear;
+        imp.textureCompression = TextureImporterCompression.Uncompressed;
+        imp.mipmapEnabled = false;
+        imp.alphaIsTransparency = true;
+        imp.spriteBorder = border;
+        imp.SaveAndReimport();
+    }
+
+    private static GameObject CreateOrUpdateMobileControlsPrefab(
+        TMP_FontAsset font,
+        Sprite circuloSprite,
+        Sprite aroCirculoSprite,
+        Sprite pildoraSprite,
+        Sprite bordePildoraSprite)
+    {
+        GameObject root = new GameObject("CanvasControlesMovil", typeof(RectTransform));
         ControlesTactilesMovil ctrl = root.AddComponent<ControlesTactilesMovil>();
+        ctrl.spriteCirculoTactil = circuloSprite;
+        ctrl.spriteAroCircularTactil = aroCirculoSprite;
+        ctrl.spritePildoraRedondeada = pildoraSprite;
+        ctrl.spriteBordePildora = bordePildoraSprite;
+
         ctrl.ConstruirOAutovincularJerarquiaUI();
+        ApplyFontToAllLabels(ctrl, font);
 
-        ApplyRetroStyleAndFont(ctrl, font, badgeSprite);
-
-        UnityEventTools.RemovePersistentListener(ctrl.botonAlternarTactil.onClick, ctrl.AlternarControlesTactiles);
-        UnityEventTools.AddPersistentListener(ctrl.botonAlternarTactil.onClick, ctrl.AlternarControlesTactiles);
+        if (ctrl.botonAlternarTactil != null)
+        {
+            UnityEventTools.RemovePersistentListener(ctrl.botonAlternarTactil.onClick, ctrl.AlternarControlesTactiles);
+            UnityEventTools.AddPersistentListener(ctrl.botonAlternarTactil.onClick, ctrl.AlternarControlesTactiles);
+        }
 
         GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, MobileCanvasPrefabPath);
         Object.DestroyImmediate(root);
         return savedPrefab;
     }
 
-    private static void ConfigureMobileControlsInOpenScene(TMP_FontAsset font, Sprite badgeSprite, GameObject prefabAsset)
+    private static void ConfigureMobileControlsInOpenScene(
+        TMP_FontAsset font,
+        Sprite circuloSprite,
+        Sprite aroCirculoSprite,
+        Sprite pildoraSprite,
+        Sprite bordePildoraSprite,
+        GameObject prefabAsset)
     {
-        ControlesTactilesMovil existing = Object.FindAnyObjectByType<ControlesTactilesMovil>();
-        GameObject instanceObj;
-
-        if (existing != null)
+        // Recopilar de forma segura cualquier instancia previa antes de destruirla (evita MissingReferenceException)
+        ControlesTactilesMovil[] existentes = Object.FindObjectsByType<ControlesTactilesMovil>();
+        if (existentes != null && existentes.Length > 0)
         {
-            instanceObj = existing.gameObject;
-            instanceObj.name = "CanvasControlesMovil";
+            List<GameObject> aDestruir = new List<GameObject>();
+            for (int i = 0; i < existentes.Length; i++)
+            {
+                if (existentes[i] == null)
+                    continue;
+                if (existentes[i].gameObject != null)
+                    aDestruir.Add(existentes[i].gameObject);
+            }
+
+            for (int i = 0; i < aDestruir.Count; i++)
+            {
+                if (aDestruir[i] != null)
+                    Object.DestroyImmediate(aDestruir[i]);
+            }
         }
-        else if (prefabAsset != null)
+
+        GameObject instanceObj;
+        if (prefabAsset != null)
         {
             instanceObj = (GameObject)PrefabUtility.InstantiatePrefab(prefabAsset);
             instanceObj.name = "CanvasControlesMovil";
         }
         else
         {
-            instanceObj = new GameObject("CanvasControlesMovil");
+            instanceObj = new GameObject("CanvasControlesMovil", typeof(RectTransform));
         }
 
         ControlesTactilesMovil ctrl = instanceObj.GetComponent<ControlesTactilesMovil>();
         if (ctrl == null)
             ctrl = instanceObj.AddComponent<ControlesTactilesMovil>();
 
-        ctrl.ConstruirOAutovincularJerarquiaUI();
-        ApplyRetroStyleAndFont(ctrl, font, badgeSprite);
+        ctrl.spriteCirculoTactil = circuloSprite;
+        ctrl.spriteAroCircularTactil = aroCirculoSprite;
+        ctrl.spritePildoraRedondeada = pildoraSprite;
+        ctrl.spriteBordePildora = bordePildoraSprite;
 
-        // Conectar con el jugador de la escena usando FindAnyObjectByType (Unity 6.6)
+        ctrl.ConstruirOAutovincularJerarquiaUI();
+        ApplyFontToAllLabels(ctrl, font);
+
+        // Conectar con el jugador y su golpe especial (Nivel 4) usando FindAnyObjectByType (Unity 6.6)
         MovimientoJugador playerMove = Object.FindAnyObjectByType<MovimientoJugador>();
         PlayerAttack playerAtk = playerMove != null
             ? playerMove.GetComponent<PlayerAttack>()
             : Object.FindAnyObjectByType<PlayerAttack>();
+        JugadorGolpeEspecial playerSpecial = playerMove != null
+            ? playerMove.GetComponent<JugadorGolpeEspecial>()
+            : Object.FindAnyObjectByType<JugadorGolpeEspecial>();
 
         ctrl.movimientoJugador = playerMove;
         ctrl.ataqueJugador = playerAtk;
+        ctrl.golpeEspecialJugador = playerSpecial;
 
         if (ctrl.botonAlternarTactil != null)
         {
@@ -181,56 +314,18 @@ public static class MobileTouchControlsAutoSetup
         EditorUtility.SetDirty(instanceObj);
     }
 
-    private static void ApplyRetroStyleAndFont(ControlesTactilesMovil ctrl, TMP_FontAsset font, Sprite badgeSprite)
+    private static void ApplyFontToAllLabels(ControlesTactilesMovil ctrl, TMP_FontAsset font)
     {
-        if (ctrl == null)
+        if (ctrl == null || font == null)
             return;
 
-        if (badgeSprite != null)
+        TextMeshProUGUI[] texts = ctrl.GetComponentsInChildren<TextMeshProUGUI>(true);
+        for (int i = 0; i < texts.Length; i++)
         {
-            ApplySpriteToButton(ctrl.botonIzquierda, badgeSprite, 0.65f);
-            ApplySpriteToButton(ctrl.botonDerecha, badgeSprite, 0.65f);
-            ApplySpriteToButton(ctrl.botonSaltar, badgeSprite, 0.65f);
-            ApplySpriteToButton(ctrl.botonDispararCorcho, badgeSprite, 0.65f);
-
-            if (ctrl.botonAlternarTactil != null)
+            if (texts[i] != null)
             {
-                Image toggleImg = ctrl.botonAlternarTactil.GetComponent<Image>();
-                if (toggleImg != null)
-                {
-                    toggleImg.sprite = badgeSprite;
-                    toggleImg.type = Image.Type.Sliced;
-                    toggleImg.color = new Color(1f, 1f, 1f, 0.72f);
-                }
+                texts[i].font = font;
             }
-        }
-
-        if (font != null)
-        {
-            TextMeshProUGUI[] texts = ctrl.GetComponentsInChildren<TextMeshProUGUI>(true);
-            for (int i = 0; i < texts.Length; i++)
-            {
-                if (texts[i] != null)
-                {
-                    texts[i].font = font;
-                }
-            }
-        }
-    }
-
-    private static void ApplySpriteToButton(BotonTactilMantenido btn, Sprite sprite, float alpha)
-    {
-        if (btn == null || sprite == null)
-            return;
-
-        Image img = btn.GetComponent<Image>();
-        if (img != null)
-        {
-            img.sprite = sprite;
-            img.type = Image.Type.Sliced;
-            img.color = new Color(1f, 1f, 1f, alpha);
-            img.raycastTarget = true;
-            btn.graficoBoton = img;
         }
     }
 

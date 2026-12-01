@@ -1738,12 +1738,18 @@ public static class IntroGrapefallAutoSetup
 
     private static GameObject FindOrCreateChild(Transform parent, string childName)
     {
-        Transform existing = parent.Find(childName);
-        if (existing != null)
-            return existing.gameObject;
+        if (parent != null)
+        {
+            Transform existing = parent.Find(childName);
+            if (existing != null && existing.gameObject != null)
+                return existing.gameObject;
+        }
 
-        GameObject child = new GameObject(childName);
-        child.transform.SetParent(parent, false);
+        GameObject child = new GameObject(childName, typeof(RectTransform));
+        if (parent != null)
+        {
+            child.transform.SetParent(parent, false);
+        }
         return child;
     }
 

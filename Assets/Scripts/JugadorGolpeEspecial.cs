@@ -101,9 +101,43 @@ public class JugadorGolpeEspecial : MonoBehaviour
         }
     }
 
+    public bool EstaEjecutandoSuper => ejecutandoRayoEspumoso;
+
     public bool EstaListo()
     {
         return cargaActual >= cargaMaxima - 0.01f;
+    }
+
+    /// <summary>
+    /// Ejecuta el Súper Espumoso (Rayo de Vino Espumoso, equivalente a [E]) desde el botón circular táctil "ESPUMOSO".
+    /// </summary>
+    public bool EjecutarSuperEspumosoDesdeBotonTactil()
+    {
+        if (Time.timeScale <= 0f || !EstaListo() || ejecutandoRayoEspumoso || Time.time < siguienteDisparoPermitido)
+            return false;
+
+        DispararRayoEspumoso();
+        return true;
+    }
+
+    /// <summary>
+    /// Ejecuta el Súper Botella (Botella Explosiva, equivalente a [Q]/[R]/Click Der.) desde el botón circular táctil "BOTELLA".
+    /// </summary>
+    public bool EjecutarSuperBotellaDesdeBotonTactil()
+    {
+        if (Time.timeScale <= 0f || !EstaListo() || ejecutandoRayoEspumoso || Time.time < siguienteDisparoPermitido)
+            return false;
+
+        DispararSuperCorchazo();
+        return true;
+    }
+
+    /// <summary>
+    /// Respaldo de compatibilidad que dispara el Súper Espumoso.
+    /// </summary>
+    public void EjecutarSuperDesdeBotonTactil()
+    {
+        EjecutarSuperEspumosoDesdeBotonTactil();
     }
 
     public void AgregarCarga(float cantidad)
@@ -118,6 +152,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
             yaAvisoListo = true;
             if (sonidoCargaLista != null && audioSource != null)
             {
+                audioSource.volume = GestorAudioJuego.VolumenSFX;
                 audioSource.PlayOneShot(sonidoCargaLista, 0.85f);
             }
 
@@ -174,6 +209,7 @@ public class JugadorGolpeEspecial : MonoBehaviour
 
         if (sonidoLanzarSuperCorcho != null && audioSource != null)
         {
+            audioSource.volume = GestorAudioJuego.VolumenSFX;
             audioSource.PlayOneShot(sonidoLanzarSuperCorcho, 0.95f);
         }
 

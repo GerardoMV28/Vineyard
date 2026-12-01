@@ -40,7 +40,9 @@ public class MovimientoJugador : MonoBehaviour
     private Animator animator;
 
     private float movimientoHorizontal;
+    private float movimientoVertical;
     private float entradaHorizontalTactil;
+    private float entradaVerticalTactil;
     private bool manteniendoSaltoTactil;
     private bool saltoTactilPendiente;
     private bool enElSuelo;
@@ -50,11 +52,26 @@ public class MovimientoJugador : MonoBehaviour
     private float tiempoUltimoSalto = -1f;
 
     /// <summary>
-    /// Recibe la entrada horizontal continua (-1f, 0f o 1f) desde los botones táctiles móviles "<" y ">".
+    /// Entrada vertical combinada (-1 a 1) de teclado (W/S, Flechas Arriba/Abajo) + Joystick Virtual Circular (Y),
+    /// usada por EscaleraMano para subir y bajar escaleras.
+    /// </summary>
+    public float MovimientoVertical => movimientoVertical;
+
+    /// <summary>
+    /// Recibe la entrada horizontal continua (-1f a 1f) desde los controles táctiles móviles.
     /// </summary>
     public void EstablecerEntradaTactilHorizontal(float valor)
     {
         entradaHorizontalTactil = Mathf.Clamp(valor, -1f, 1f);
+    }
+
+    /// <summary>
+    /// Recibe el vector 2D completo (X e Y de -1 a 1) desde el Joystick Virtual Circular para caminar y usar escaleras.
+    /// </summary>
+    public void EstablecerEntradaTactil2D(Vector2 direccion)
+    {
+        entradaHorizontalTactil = Mathf.Clamp(direccion.x, -1f, 1f);
+        entradaVerticalTactil = Mathf.Clamp(direccion.y, -1f, 1f);
     }
 
     /// <summary>
@@ -143,6 +160,7 @@ public class MovimientoJugador : MonoBehaviour
         }
 
         float entradaTeclado = 0f;
+        float entradaVerticalTeclado = 0f;
 
         if (Keyboard.current != null)
         {
@@ -154,6 +172,15 @@ public class MovimientoJugador : MonoBehaviour
             {
                 entradaTeclado = 1f;
             }
+
+            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed)
+            {
+                entradaVerticalTeclado = 1f;
+            }
+            else if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed)
+            {
+                entradaVerticalTeclado = -1f;
+            }
         }
 
 #if ENABLE_LEGACY_INPUT_MANAGER
@@ -161,13 +188,22 @@ public class MovimientoJugador : MonoBehaviour
         {
             entradaTeclado = Input.GetAxisRaw("Horizontal");
         }
+        if (Mathf.Abs(entradaVerticalTeclado) < 0.01f)
+        {
+            entradaVerticalTeclado = Input.GetAxisRaw("Vertical");
+        }
 #endif
 
-        float entradaTactil = Mathf.Abs(entradaHorizontalTactil) > 0.01f
+        float entradaTactilX = Mathf.Abs(entradaHorizontalTactil) > 0.01f
             ? entradaHorizontalTactil
             : ControlesTactilesMovil.EntradaHorizontalTactil;
 
-        movimientoHorizontal = Mathf.Clamp(entradaTeclado + entradaTactil, -1f, 1f);
+        float entradaTactilY = Mathf.Abs(entradaVerticalTactil) > 0.01f
+            ? entradaVerticalTactil
+            : ControlesTactilesMovil.EntradaVerticalTactil;
+
+        movimientoHorizontal = Mathf.Clamp(entradaTeclado + entradaTactilX, -1f, 1f);
+        movimientoVertical = Mathf.Clamp(entradaVerticalTeclado + entradaTactilY, -1f, 1f);
 
         // Girar el sprite
         if (spriteRenderer != null)
