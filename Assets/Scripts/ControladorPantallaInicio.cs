@@ -257,24 +257,34 @@ public class ControladorPantallaInicio : MonoBehaviour
             }
         }
 
-        // C) Clic izquierdo en la pantalla/letras: verificar estrictamente que NO sea sobre el botón de Ajustes ni sobre PanelAjustes
-        bool clicIzquierdo = false;
+        // C) Toque en pantalla (Android/móvil) o Clic izquierdo: verificar estrictamente que NO sea sobre BotonAjustes ni PanelAjustes
+        bool toqueOClic = false;
         Vector2 posPuntero = Vector2.zero;
 
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
         {
-            clicIzquierdo = true;
+            toqueOClic = true;
+            posPuntero = Touchscreen.current.primaryTouch.position.ReadValue();
+        }
+        else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            toqueOClic = true;
             posPuntero = Mouse.current.position.ReadValue();
         }
 #if ENABLE_LEGACY_INPUT_MANAGER
+        else if (Input.touchCount > 0 && Input.GetTouch(0).phase == UnityEngine.TouchPhase.Began)
+        {
+            toqueOClic = true;
+            posPuntero = Input.GetTouch(0).position;
+        }
         else if (Input.GetMouseButtonDown(0))
         {
-            clicIzquierdo = true;
+            toqueOClic = true;
             posPuntero = Input.mousePosition;
         }
 #endif
 
-        if (clicIzquierdo)
+        if (toqueOClic)
         {
             if (EsClicSobreBotonOPanelAjustes(posPuntero))
             {
